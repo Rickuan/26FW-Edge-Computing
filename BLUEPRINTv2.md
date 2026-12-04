@@ -290,7 +290,7 @@
 | 天數 | 全組共同里程碑 | 成員 A（模型/訓練） | 成員 B（CKKS 引擎） | 成員 C（系統/TLS） | 成員 D（Benchmark/Demo/報告） |
 |---|---|---|---|---|---|
 | **Day 1** | ✅ **環境建置與契約鎖定**：已建置 `uv` + Python 3.10（`pyproject.toml`、`uv.lock`）與 `AGENTS.md` | ✅ 建好 EMNIST 資料管線，匯出固定 100 筆測試子集 | ✅ 已跑通 `tenseal==0.3.16` 原型並鎖定 `cfg_8192`（6 層乘法 + `fc2` 26×`dot`） | 生成自簽 TLS 憑證，搭好 FastAPI 骨架與 SHA-256 驗證 | 建立 Repo 結構、JSON Schema 驗證器與 Mock 繪圖腳本 |
-| **Day 2** | **模組獨立跑通**：各模組以契約介面完成單元測試 | ✅ 完成 `model_relu` 與 `model_poly` 訓練，匯出 `safetensors` | 🔄 已完成 B2（Client 加解密與測試）；待完成 B3（Edge 推論）與誤差 `< 0.1` 驗證 | 完成 `/session`（含無私鑰斷言）與 `/infer/plain` | 完成 `demo_cli.py` 骨架與報告／簡報大綱初稿 |
+| **Day 2** | **模組獨立跑通**：各模組以契約介面完成單元測試 | ✅ 完成 `model_relu` 與 `model_poly` 訓練，匯出 `safetensors` | ✅ 完成 B2（Client 加解密）與 B3（Edge 推論引擎），隨機權重誤差 `< 0.1` | 完成 `/session`（含無私鑰斷言）與 `/infer/plain` | 完成 `demo_cli.py` 骨架與報告／簡報大綱初稿 |
 | **Day 3** | **首次端到端串接**：A 的權重 + B 的引擎 + C 的伺服器合體 | ✅ 完成 BN 折疊調校與 `.sha256`，產出 M1/M2 JSON（`plain_poly` 子集 `0.90`） | 載入 A 的正式權重，驗證 100 筆測試集數值誤差 | 整合 B 的推論引擎進 `/infer/he`，跑通 HTTPS 端到端 | 對接 A/B/C 介面，測試一鍵 Benchmark 腳本 |
 | **Day 4** | **核心實驗開跑**：同一台基準機器產出 M1～M4 正式數據 | 協助分析異常誤差樣本，鎖定最終權重版號 | 執行 M5 參數 Sweep（8192 vs 16384），記錄記憶體與延遲 | 優化 TLS 連線複用，補齊分段延遲與 bytes 統計（M3/M4） | 串接真實系統跑通 `demo_cli.py`，確認流程順暢 |
 | **Day 5** | **數據凍結（Code Freeze）**：所有實驗 JSON 收齊，停止改動核心程式 | 整理模型訓練曲線與多項式激活實驗數據 | 整理 CKKS 誤差分佈與參數權衡分析 | 整理系統架構圖、安全性驗證截圖與延遲數據 | 執行 `plot_results.py` 產出全部正式圖表 |

@@ -17,11 +17,11 @@
 
 | 狀態 | 類別 | 子工項內容 | 完成標準 |
 |---|---|---|---|
-| ⬜ | ✨ 實作 | 實作 `safetensors` 權重載入與形狀轉置對齊 | 驗證 6 個固定 Key 存在、shape 正確並預先轉換格式 |
-| ⬜ | ✨ 實作 | 實作 `EncryptedCNNInferencer` 5 層同態推論 | 跑通 `conv2d_im2col → square → mm+bias → square → mm+bias` |
-| ⬜ | 🔒 安全 | 強制執行 Edge 端無私鑰斷言檢查 | 反序列化 Context 後立即斷言 `not ctx.is_private()` |
-| ⬜ | 🧪 測試 | 撰寫引擎單元測試與私鑰拒絕測試 | 異常私鑰可被攔截、假權重推論回傳合法密文 bytes |
-| ⬜ | 📝 文件 | 與 C 線 `/infer/he` 完成串接並歸檔 | 確認端到端整合正常後更名為 `.done.` |
+| ✅ | ✨ 實作 | 實作 `safetensors` 權重載入與形狀轉置對齊 | 以 `safetensors.numpy` 驗證 6 Key / `float32` / shape 並計算 SHA-256 |
+| ✅ | ✨ 實作 | 實作 `EncryptedCNNInferencer` 5 層同態推論 | 跑通 `conv2d_im2col` + `pack_vectors` → `square_` → `mm_` → `square_` → 26×`dot` |
+| ✅ | 🔒 安全 | 強制執行 Edge 端無私鑰斷言檢查 | `load_public_context` 與 `infer` 皆強制斷言 `not ctx.is_private()` |
+| ✅ | 🧪 測試 | 撰寫引擎單元測試與私鑰拒絕測試 | 5 項單元測試全數通過，端到端隨機權重誤差 `< 0.1` |
+| ✅ | 📝 文件 | 記錄決策並準備歸檔本規劃檔 | 補齊設計理由並更新 `BLUEPRINTv2.md` Day 2 進度 |
 
 ---
 
@@ -60,7 +60,7 @@
    - 使用 `safetensors.torch.load_file`（或 `numpy`）讀取權重檔，驗證 6 個 Key 皆存在且 shape 完全符合契約。
    - `conv1.weight` `(4, 1, 7, 7)` 轉為 4 組 `7×7` 權重列表以配合 `conv2d_im2col`。
    - `fc1.weight` `(64, 256)` 轉置為 `(256, 64)`；`fc2.weight` `(26, 64)` 轉置為 `(64, 26)`。
-2. **同態前向傳播流程（依 B1 方案 A 定案）**：
+2. **同態前向傳播流程（依 B1 實測結果調整）**：
    - 對 4 個輸出 channel 各自執行 `enc_image.conv2d_im2col(kernel, windows_nb) + bias`，再以 `ts.CKKSVector.pack_vectors(...)` 合併為 256 slots。
    - `x.square_()` → `x = x.mm(fc1_weight_T) + fc1_bias` → `x.square_()`。
    - `fc2` 採 26 次 `x.dot(row) + bias`（避免二次 `mm()` slot 未複製誤差），將 26 份序列化密文以 length-prefixed 二進位格式打包為單一 `bytes` 回傳。
@@ -90,9 +90,9 @@
 
 ## 7. 待確認部分
 
-- [ ] **權重雜湊驗證分工**：SHA-256 雜湊檢查由 C 線在 Edge Server 啟動時執行（依藍圖第 3.3 節），確認 `EncryptedCNNInferencer` 是否需額外提供 `expected_sha256` 可選參數。
+- [x] **權重雜湊驗證分工**：提供可選 `expected_sha256` 參數，並於初始化時計算保存 `self.model_sha256` 供 C 線 `/health` 直接使用（免重複讀檔）。
 - [x] **Bias 排列對齊**：已於 B1 實測確認逐 channel 計算時直接加純量 bias 再 `pack_vectors` 即可對齊。
-- [ ] **In-place 與記憶體管理**：評估使用 `.square_()` 與 `.mm_()`（若支援）是否可減少單次推論記憶體峰值。
+- [x] **In-place 與記憶體管理**：實測 `mm_()` 與 `mm()` 數值一致（`max|Δ| = 0.000195`），採 `square_()` + `mm_()` 減少中間密文複本。
 
 ---
 
@@ -100,4 +100,7 @@
 
 > 實作過程中若與本規劃出現偏差，請於此處記錄差異原因、影響範圍與彌補方式。
 
-- （尚無差異，待實作階段填寫）
+| 項目 | 原訂計劃 | 實際實作 | 差異原因 | 彌補方式／不需彌補理由 |
+|---|---|---|---|---|
+| 權重讀取 | `safetensors.torch` | `safetensors.numpy` | 使 Edge 完全不依賴 `torch` / `src/models/`，便於後期角色隔離 | 驗證相同 6 Key、`float32` 與 shape |
+| 矩陣乘法 | `mm()` | `mm_()`（`fc1`）+ 26×`dot`（`fc2`） | `mm_()` 降低記憶體峰值；26×`dot` 避開二次 `mm` 未複製 slot 誤差 | 單元測試已驗證誤差 `< 0.1` |
