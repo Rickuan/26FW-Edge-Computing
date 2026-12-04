@@ -9,11 +9,13 @@ from src.he.codec import (
     pack_ciphertexts,
     unpack_ciphertexts,
 )
+from src.he.edge_inferencer import EncryptedCNNInferencer
 
 __all__ = [
     "CKKSConfig",
     "CKKSContextManager",
     "DEFAULT_CKKS_CONFIG",
+    "EncryptedCNNInferencer",
     "decode_b64",
     "encode_b64",
     "pack_ciphertexts",
