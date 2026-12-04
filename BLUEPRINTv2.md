@@ -113,6 +113,7 @@
 * **Edge Server 端點（FastAPI）**：
   * `GET /health`：回傳 `{"status": "ok", "model_sha256": "...", "context_loaded": true}`。
   * `POST /session`：接收 Client 上傳的 `public_context`（Base64 編碼 bytes），Edge 驗證 `is_private() == False` 後暫存於記憶體並回傳 `{"session_id": "..."}`。
+    * *(實作注意：`cfg_8192` 的 Public Context 約 `93 MB`，轉 Base64 約 `124 MB`，C 線 `httpx` timeout 建議設 `>= 30s`；B 線已於 `src/he/codec.py` 提供 `encode_b64` / `decode_b64` 供直接呼叫)*。
   * `POST /infer/he`：
     * Request JSON：`{"session_id": "...", "ciphertext_b64": "...", "windows_nb": 64}`
     * Response JSON：`{"logits_ciphertext_b64": "...", "edge_compute_ms": 123.4}`
@@ -122,7 +123,7 @@
 
 ### 3.4 實驗結果輸出 JSON Schema（成員 A / B / C → 成員 D）
 
-所有實驗腳本統一將結果寫入 `results/raw/{mode}_{tag}.json`，成員 D 的繪圖與制表腳本直接讀取此格式：
+所有實驗腳本統一將結果寫入 `results/raw/{mode}_{tag}.json`，成員 D 的繪圖與制表腳本直接讀取此格式（註：`client_encrypt_mean` 與 `client_decrypt_mean` 直接量測 `encrypt_image()` / `decrypt_logits()` 耗時，包含密文序列化與拆包，不含 HTTP Base64 編解碼）：
 
 ```json
 {
