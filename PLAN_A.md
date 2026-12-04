@@ -12,13 +12,13 @@
 src/
 ├── models/
 │   ├── cnn.py                # ReluCNN / PolyCNN（含可選 BN）與無 BN 推論版、BN Fold 函式
-│   └── cnn.test.py           # 驗證輸出 shape、BN 折疊前後誤差 < 1e-5、state_dict key 契約
+│   └── test_cnn.py           # 驗證輸出 shape、BN 折疊前後誤差 < 1e-5、state_dict key 契約
 └── cloud/
     ├── dataset.py            # EMNIST letters 載入、正向校正、[-1, 1] 正規化、匯出 test_subset_100.pt
     ├── test_dataset.py       # 驗證 shape/範圍/標籤 0~25 與固定 seed=42 可重現性
     ├── train.py              # 訓練流程（梯度裁剪、激活範圍監控、checkpoint 儲存）
     ├── export.py             # BN 折疊、safetensors 匯出（6 固定 key, float32）與 .sha256 生成
-    ├── export.test.py        # 驗證 safetensors key/dtype/shape 與 SHA-256 校驗一致
+    ├── test_export.py        # 驗證 safetensors key/dtype/shape 與 SHA-256 校驗一致
     └── eval_plain.py         # 執行 M1 (plain) / M2 (plain_poly) 評測並輸出 §3.4 標準 JSON
 artifacts/
 ├── model_relu.safetensors    # M1 對照組權重
@@ -61,8 +61,8 @@ data/
   - *檢查點*：`test_dataset.py` 8/8 通過，且 100 筆子集數值區間落於 `[-1.0, 1.0]`、標籤介於 `0~25`。
 
 ### Day 2：模型實作、BN 折疊與初版權重交付（關鍵里程碑）
-- [ ] **A2.1** 實作 `src/models/cnn.py`（`ReluCNN`, `PolyCNN`, `fold_batchnorm`）與 `cnn.test.py`。
-- [ ] **A2.2** 實作 `src/cloud/export.py` 與 `export.test.py`（safetensors 6-key 匯出與 `.sha256` 產生）。
+- [ ] **A2.1** 實作 `src/models/cnn.py`（`ReluCNN`, `PolyCNN`, `fold_batchnorm`）與 `test_cnn.py`。
+- [ ] **A2.2** 實作 `src/cloud/export.py` 與 `test_export.py`（safetensors 6-key 匯出與 `.sha256` 產生）。
 - [ ] **A2.3** 實作 `src/cloud/train.py`（含梯度裁剪與激活範圍監控），完成 `model_relu` 與 `model_poly` 初版訓練（5–10 epochs）並匯出權重。
   - *檢查點*：交付可用 `artifacts/model_poly.safetensors` + `.sha256` 給成員 B/C 開始串接。
 
@@ -80,12 +80,14 @@ data/
 ## 4. 驗收標準與緊急應變
 
 - **驗收標準**：
-  1. `cnn.test.py`、`dataset.test.py`、`export.test.py` 全部通過。
+  1. `test_cnn.py`、`test_dataset.py`、`test_export.py` 全部通過。
   2. `artifacts/model_poly.safetensors` 僅含契約 6 keys、皆為 `float32`，且 SHA-256 與 `.sha256` 檔案一致。
   3. M1/M2 的 JSON 檔符合 §3.4 Schema，可被成員 D 腳本直接讀取繪圖。
 - **應變預案（若 `model_poly` 發散或精度過低）**：
   - 依序嘗試：降低學習率（`1e-3` → `3e-4`）→ 加強梯度裁剪與 weight decay → 若仍不穩，與全組同步修改契約，將 `conv1` 輸出通道由 4 降為 2。
 
 ## 5. 實作落差與決策記錄（實作期間更新）
-- **測試檔命名調整**：原訂 `src/cloud/dataset.test.py` 在 Python 套件下與 `src/cloud/dataset.py` 產生 `ModuleNotFoundError` / 模組遮蔽衝突，改為鄰近標準 pytest 命名 `src/cloud/test_dataset.py`（維持鄰近原則且不需特殊旗標）。
+- **EMNIST 方向校正（重要）**：`BLUEPRINTv2.md` §3.1 提及「轉置與水平翻轉」，但實測 `torchvision.datasets.EMNIST` **僅需 `transpose(-2, -1)`** 即為正向（已抽查 `I/d/t/S/Q` ASCII 實圖確認無鏡像，多做 flip 反而左右顛倒）；跨組請直接共用 `src/cloud/dataset.py` 或 `data/test_subset_100.pt`。
+- **共用測試子集格式**：`data/test_subset_100.pt` 採 `dict` 格式（`images`, `labels`, `indices`, `seed`），26 類全覆蓋，對齊成員 B `plans/B4-he-accuracy-suite.md` 介面。
+- **測試檔命名調整**：原訂 `*.test.py` 在 Python 套件下會與同目錄模組產生匯入遮蔽衝突，統一改為鄰近標準 pytest 命名（`test_dataset.py`、`test_cnn.py`、`test_export.py`）。
 - **環境管理**：本地採用 Conda 虛擬環境 `EdgeComputing`（Python 3.10.22 + `torch 2.6.0+cu124` + `tenseal 0.3.16`），版本與契約完全相容。
