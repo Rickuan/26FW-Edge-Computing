@@ -28,6 +28,7 @@
 6. 切回原開發分支（若有暫存則執行 `git stash pop`），繼續完成原本範圍內的工作。
 
 ### 1.4 分支安全守則
+- **禁止未經批准執行版控寫入操作**：在未取得使用者明確批准前，嚴禁自行執行 `git commit`、`git push` 或建立 PR。即使有多個改動，也必須先整理並列出相關檔案清單，待使用者批准後再依紀錄分批 commit；若同一檔案需分次 commit 以記錄段落進度，必須中途停下說明狀況並取得批准。
 - 每次 commit 前必須主動確認當前分支。
 - 嚴禁直接在保護分支（如 `main`, `dev`, `prod`）上進行 commit 或 push。若處於保護分支，應立即切換或建立對應的 feature branch。
 - 嚴禁未經使用者同意下達破壞性指令（如 `git push --force`, `git reset --hard`, `git clean -fd`）。
@@ -127,3 +128,7 @@
 ---
 
 # Part II: 本專案專屬規範
+
+## 1. Python 測試檔案命名慣例
+- 本專案採用 `[filename]_test.py`（如 `cnn_test.py`、`dataset_test.py`）取代 `[filename].test.py`。
+- **原因**：Python Package（含 `__init__.py`）中若檔名含 `.`（如 `dataset.test.py`），`pytest` 匯入時會誤判為 `dataset` 子模組而與主程式發生名稱衝突；改用 `_test.py` 可同時維持檔案樹鄰近原則與合法模組匯入。

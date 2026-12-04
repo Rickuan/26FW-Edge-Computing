@@ -87,9 +87,9 @@
 
 ## 7. 待確認部分
 
-- [ ] **`data/test_subset_100.pt` 儲存格式**：需與成員 A 確認 `.pt` 檔內是 `dict`（如 `{"images": Tensor, "labels": Tensor}`）還是 `tuple(images, labels)`。
-- [ ] **100 筆測試耗時**：若單張推論 > 5 秒，100 筆約需 8 分鐘以上；執行前需依 `AGENT.md` 評估耗時，必要時依藍圖第 8.2 節縮減或分批驗證。
-- [ ] **測試命名對齊**：確認統一放在 `tests/test_he_accuracy.py`（藍圖第 5 節指定）即可，避免與 `AGENT.md` 的鄰近命名重複。
+- [x] **`data/test_subset_100.pt` 儲存格式**：已由 A 線與 `BLUEPRINTv2.md` 第 3.1 節鎖定為 `dict`（`{"images": Tensor, "labels": Tensor, "indices": list[int], "seed": 42}`）。
+- [ ] **100 筆測試耗時**：若單張推論 > 5 秒，100 筆約需 8 分鐘以上；執行前需依 `AGENTS.md` 評估耗時，必要時依藍圖第 8.2 節縮減或分批驗證。
+- [ ] **測試命名對齊**：確認統一放在 `tests/test_he_accuracy.py`（藍圖第 5 節指定）即可，避免與 `AGENTS.md` 的鄰近命名重複。
 - [ ] **異常誤差回饋流程**：確認高誤差樣本的除錯紀錄格式（樣本 index、明/密文 logits 差異、中間層激活值峰值），方便成員 A 調整訓練超參數。
 
 ---

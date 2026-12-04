@@ -219,8 +219,11 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Project raw datasets & private keys
+# Project raw datasets, private keys & local scratch
+.DS_Store
 data/EMNIST/
 certs/*.key
+certs/*_key.pem
 *.sk
+.env.*
 
