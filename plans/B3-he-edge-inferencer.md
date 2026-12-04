@@ -7,7 +7,7 @@
 - **影響檔案範圍**：
   - `src/he/__init__.py`（匯出 `EncryptedCNNInferencer`）
   - `src/he/edge_inferencer.py`（權重載入、無私鑰斷言與密文推論引擎）
-  - `src/he/edge_inferencer.test.py`（單元測試）
+  - `src/he/edge_inferencer_test.py`（單元測試）
 
 ---
 

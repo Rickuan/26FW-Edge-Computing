@@ -3,7 +3,7 @@
 - **對應分支**：`feat/he-env-smoke`
 - **對應藍圖**：`BLUEPRINTv2.md` 第 3.1、3.2、6、8.2 節
 - **目標**：在目標執行環境（Python 3.10 + `uv`）完成 `tenseal` 安裝與最小可執行原型，鎖定可覆蓋 5 層乘法深度的 CKKS 參數組。
-- **前置依賴**：全組確認 `pyproject.toml` 基礎設定（或本工項先行以獨立腳本驗證）。
+- **前置依賴**：`pyproject.toml` 與 Python 3.10 環境已於專案根目錄初始化。
 - **影響檔案範圍**：
   - `pyproject.toml` / `uv.lock`（確認依賴可安裝，不擅自加入未經確認套件）
   - `scripts/smoke_he_im2col.py`（或暫時原型腳本，驗證後可保留作環境診斷工具）
@@ -83,13 +83,13 @@
   2. 解密後輸出長度為 `26`，且與明文參考值之 `max|Δ| < 0.05`（隨機小權重下）。
   3. 記錄 `galois_keys` + `relin_keys` 生成時間與 public context 序列化大小，供 C 線評估 HTTP payload 上限。
 - **執行指令規範**：變更程式碼後須於終端機實際執行原型腳本並截錄輸出確認通過。
-- **歸檔條件**：Day 1 鎖定參數並完成本檔所有 checklist 後，依 `AGENT.md` 更名為 `plans/.done.B1-he-env-smoke.md`。
+- **歸檔條件**：Day 1 鎖定參數並完成本檔所有 checklist 後，依 `AGENTS.md` 更名為 `plans/.done.B1-he-env-smoke.md`。
 
 ---
 
 ## 7. 待確認部分
 
-- [ ] **全組環境同步**：確認 `pyproject.toml` 由誰統一初始化，以及 macOS Apple Silicon 上 `tenseal` wheel 是否需指定特定版本。
+- [x] **全組環境同步**：`pyproject.toml` 與 `.python-version`（3.10）已初始化；僅剩確認 macOS Apple Silicon 上 `tenseal` wheel 安裝與版本。
 - [ ] **參數微調權限**：`coeff_mod_bit_sizes` 目前標記為 `【第1天確認】`，若測試發現 26-bit scale 誤差過大或 8192 無法塞入 6 個中間質數，需與全組同步更新 `BLUEPRINTv2.md` 第 3.2 節。
 - [ ] **卷積輸出 slot 排列**：確認 `conv2d_im2col` 後接 `mm` 時，是否需針對 channel-first `(4, 64)` 與 `(256,)` 展平順序做權重重排（transpose/reshape）。
 

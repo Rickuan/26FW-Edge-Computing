@@ -7,7 +7,7 @@
 - **影響檔案範圍**：
   - `src/he/__init__.py`（匯出 `CKKSConfig`、`CKKSContextManager`）
   - `src/he/client_crypto.py`（Client 端加解密與公鑰 Context 匯出）
-  - `src/he/client_crypto.test.py`（單元測試）
+  - `src/he/client_crypto_test.py`（單元測試）
 
 ---
 
@@ -78,7 +78,7 @@
 
 ## 6. 測試計劃
 
-- **單元測試項目**（`src/he/client_crypto.test.py` 或併入 `tests/`）：
+- **單元測試項目**（`src/he/client_crypto_test.py`）：
   1. `test_public_context_has_no_secret_key`：將 `export_public_context_bytes()` 反序列化後，驗證 `ctx.is_private() is False`，且仍具備運算所需公鑰。
   2. `test_encrypt_image_shape_and_windows_nb`：輸入 `(1, 28, 28)` 影像，確認回傳 `windows_nb == 64` 與非空 `bytes`。
   3. `test_encrypt_invalid_shape_raises`：輸入錯誤形狀（如 `(3, 28, 28)`）應拋出 `ValueError`。
