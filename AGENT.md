@@ -127,3 +127,7 @@
 ---
 
 # Part II: 本專案專屬規範
+
+## 1. Python 測試檔案命名慣例
+- 本專案採用 `[filename]_test.py`（如 `cnn_test.py`、`dataset_test.py`）取代 `[filename].test.py`。
+- **原因**：Python Package（含 `__init__.py`）中若檔名含 `.`（如 `dataset.test.py`），`pytest` 匯入時會誤判為 `dataset` 子模組而與主程式發生名稱衝突；改用 `_test.py` 可同時維持檔案樹鄰近原則與合法模組匯入。
