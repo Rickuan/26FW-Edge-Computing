@@ -5,9 +5,10 @@
 - **目標**：於 `src/he/` 實作 Client 端加密模組，提供 CKKS Context 建立、無私鑰 Public Context 匯出、單張影像 `im2col` 加密與 26 維 logits 解密功能。
 - **前置依賴**：B1 完成並鎖定 `cfg_8192` 參數與 `im2col` 維度對齊細節。
 - **影響檔案範圍**：
-  - `src/he/__init__.py`（匯出 `CKKSConfig`、`CKKSContextManager`）
+  - `src/he/__init__.py`（匯出 `CKKSConfig`、`CKKSContextManager` 與 `codec` 工具）
+  - `src/he/codec.py`（`CKKSConfig`、length-prefixed 打包/拆包、`encode_b64`/`decode_b64`）
   - `src/he/client_crypto.py`（Client 端加解密與公鑰 Context 匯出）
-  - `src/he/client_crypto_test.py`（單元測試）
+  - `src/he/codec_test.py`、`src/he/client_crypto_test.py`（單元測試）
 
 ---
 
@@ -17,11 +18,11 @@
 
 | 狀態 | 類別 | 子工項內容 | 完成標準 |
 |---|---|---|---|
-| ⬜ | ✨ 實作 | 定義 `CKKSConfig` 與 `CKKSContextManager` 骨架 | 支援參數化建立 Context 並生成 `galois` / `relin` keys |
-| ⬜ | ✨ 實作 | 實作 `im2col` 影像加密與 Public Context 匯出 | 輸出 `(ciphertext_bytes, windows_nb)` 與無私鑰之 Context bytes |
-| ⬜ | ✨ 實作 | 實作 26 維 logits 解密與截斷輔助函式 | 成功反序列化並解密還原為長度 26 之浮點數列表 |
-| ⬜ | 🧪 測試 | 撰寫加解密還原度與無私鑰匯出單元測試 | 測試全數通過且 `is_private() is False` |
-| ⬜ | 📝 文件 | 與 C 線確認介面並歸檔本規劃檔 | 確認無差異或補齊紀錄後更名為 `.done.` |
+| ✅ | ✨ 實作 | 定義 `CKKSConfig` 與 `codec.py`（打包／Base64） | 支援參數化建立 Context 與 length-prefixed 封裝／拆解 |
+| ✅ | ✨ 實作 | 實作 `im2col` 影像加密與 Public Context 匯出 | 輸出 `(ciphertext_bytes, windows_nb)` 與無私鑰 Context bytes |
+| ✅ | ✨ 實作 | 實作 26 維 logits 解密與拆包輔助函式 | 成功拆包並解密還原為長度 26 之浮點數列表 |
+| ✅ | 🧪 測試 | 撰寫 `codec` 與 `client_crypto` 單元測試 | 測試全數通過且 `is_private() is False` |
+| ✅ | 📝 文件 | 與 C 線確認介面並歸檔本規劃檔 | 已同步 `BLUEPRINTv2.md` §3.3/3.4 並更名為 `.done.` |
 
 ---
 
@@ -90,9 +91,9 @@
 
 ## 7. 待確認部分
 
-- [ ] **TenSEAL `make_context_public` 行為**：需確認呼叫 `make_context_public()` 是否會直接修改原 `Context` 物件（若為 in-place 修改，Client 端必須先 `serialize(save_secret_key=True)` 備份私鑰或以 `ctx.copy()` 處理）。
-- [ ] **與成員 C 的序列化對接**：確認 `encrypt_image` 直接回傳原始 `bytes`（由 C 線負責 Base64 編解碼），或由 B 線提供輔助轉換函式。
-- [ ] **單筆延遲量測邊界**：確認 `client_encrypt_mean` 與 `client_decrypt_mean` 計時是否包含序列化 / 反序列化時間（建議包含，以反映真實通訊前處理成本）。
+- [x] **TenSEAL `make_context_public` 行為**：改採 `serialize(save_secret_key=False)` 匯出，不修改原 `self._ctx`。
+- [x] **與成員 C 的序列化對接**：核心介面回傳 `bytes`，另於 `src/he/codec.py` 提供 `encode_b64` / `decode_b64`（已記錄於 `BLUEPRINTv2.md` §3.3）。
+- [x] **單筆延遲量測邊界**：已於 `BLUEPRINTv2.md` §3.4 明訂 `client_encrypt_mean` 與 `client_decrypt_mean` 直接量測 `encrypt_image()` / `decrypt_logits()`（含序列化／拆包，不含 Base64）。
 
 ---
 
@@ -102,5 +103,6 @@
 
 | 項目 | 原訂計劃 | 實際實作 | 差異原因 | 彌補方式／不需彌補理由 |
 |---|---|---|---|---|
-| （待填寫） | — | — | — | — |
+| 模組拆分 | 僅建 `client_crypto.py` | 另抽 `src/he/codec.py` | B2 與 B3 共用封裝及 Base64 工具 | 避免重複邏輯，介面更清晰 |
+| 公鑰匯出 | `make_context_public` | `serialize(save_secret_key=False)` | 避免就地修改原實例私鑰 | 已以測試驗證 `is_private() is False` |
 
