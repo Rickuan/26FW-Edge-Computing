@@ -19,7 +19,8 @@ src/
     ├── train.py              # 訓練流程（梯度裁剪、激活範圍監控、checkpoint 儲存）
     ├── export.py             # BN 折疊、safetensors 匯出（6 固定 key, float32）與 .sha256 生成
     ├── test_export.py        # 驗證 safetensors key/dtype/shape 與 SHA-256 校驗一致
-    └── eval_plain.py         # 執行 M1 (plain) / M2 (plain_poly) 評測並輸出 §3.4 標準 JSON
+    ├── eval_plain.py         # 執行 M1 (plain) / M2 (plain_poly) 評測並輸出 §3.4 標準 JSON
+    └── test_eval_plain.py    # 驗證 M1/M2 輸出 JSON 完全符合 §3.4 Schema
 artifacts/
 ├── model_relu.safetensors    # M1 對照組權重
 ├── model_poly.safetensors    # M2/M4 核心權重（已折疊 BN）
@@ -67,9 +68,9 @@ data/
   - *檢查點*：已產出 `artifacts/model_relu.safetensors`、`artifacts/model_poly.safetensors` + `.sha256`，22/22 單元測試通過，可交付成員 B/C 串接。
 
 ### Day 3：模型調優與 M1 / M2 基準實驗產出
-- [ ] **A3.1** 調校 `model_poly`（學習率、BN、weight decay、epoch 數），記錄訓練曲線與各層激活範圍，匯出正式版權重與更新 `.sha256`。
-- [ ] **A3.2** 實作 `src/cloud/eval_plain.py`，執行 M1 (`plain`) 與 M2 (`plain_poly`) 在完整測試集與 100 筆子集的評測，產出標準 JSON 至 `results/raw/`。
-  - *檢查點*：JSON 通過成員 D 的 Schema 驗證；正式版權重同步給成員 B/C 驗證 HE 誤差。
+- [x] **A3.1** 調校 `model_poly`（20 epochs, `lr=1e-3`, `weight_decay=3e-4`），記錄訓練曲線（`results/raw/train_history_*.json`）與各層激活範圍，匯出正式版權重（`ReluCNN 91.49%`、`PolyCNN 90.73%`）與更新 `.sha256`。
+- [x] **A3.2** 實作 `src/cloud/eval_plain.py` 與 `test_eval_plain.py`，執行 M1 (`plain`) 與 M2 (`plain_poly`) 在完整測試集與 100 筆子集的評測，產出標準 JSON 至 `results/raw/`。
+  - *檢查點*：23/23 測試通過，4 份標準 JSON 符合 §3.4 Schema，正式版權重與 `.sha256` 可交付成員 B/C 驗證 HE 誤差。
 
 ### Day 4：誤差協同除錯與基準鎖定
 - [ ] **A4.1** 協助成員 B 分析 `he` vs `plain_poly` 高誤差樣本（檢查是否特定激活值過大），必要時微調正則化並鎖定最終權重版號。
