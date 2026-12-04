@@ -60,13 +60,10 @@
    - 使用 `safetensors.torch.load_file`（或 `numpy`）讀取權重檔，驗證 6 個 Key 皆存在且 shape 完全符合契約。
    - `conv1.weight` `(4, 1, 7, 7)` 轉為 4 組 `7×7` 權重列表以配合 `conv2d_im2col`。
    - `fc1.weight` `(64, 256)` 轉置為 `(256, 64)`；`fc2.weight` `(26, 64)` 轉置為 `(64, 26)`。
-2. **同態前向傳播流程**：
-   - `x = enc_image.conv2d_im2col(conv1_kernels, windows_nb) + conv1_bias_aligned`
-   - `x.square_()`（或 `x = x.square()`）
-   - `x = x.mm(fc1_weight_T) + fc1_bias`
-   - `x.square_()`
-   - `x = x.mm(fc2_weight_T) + fc2_bias`
-   - 序列化回傳 `x.serialize()`。
+2. **同態前向傳播流程（依 B1 方案 A 定案）**：
+   - 對 4 個輸出 channel 各自執行 `enc_image.conv2d_im2col(kernel, windows_nb) + bias`，再以 `ts.CKKSVector.pack_vectors(...)` 合併為 256 slots。
+   - `x.square_()` → `x = x.mm(fc1_weight_T) + fc1_bias` → `x.square_()`。
+   - `fc2` 採 26 次 `x.dot(row) + bias`（避免二次 `mm()` slot 未複製誤差），將 26 份序列化密文以 length-prefixed 二進位格式打包為單一 `bytes` 回傳。
 3. **Bias 與 Channel 對齊細節**：
    - 依 B1 原型結果，確認 `conv2d_im2col` 後 4 個 output channels 共 `4×64=256` slots 的 bias 擴展方式（每個 channel 的 bias 需重複 `windows_nb=64` 次或依 TenSEAL `conv2d_im2col` 排列展開）。
 
@@ -94,7 +91,7 @@
 ## 7. 待確認部分
 
 - [ ] **權重雜湊驗證分工**：SHA-256 雜湊檢查由 C 線在 Edge Server 啟動時執行（依藍圖第 3.3 節），確認 `EncryptedCNNInferencer` 是否需額外提供 `expected_sha256` 可選參數。
-- [ ] **Bias 排列對齊**：確認 `conv2d_im2col` 輸出後，`conv1.bias` 需依 `windows_nb` 展開成 `[b0]*64 + [b1]*64 + [b2]*64 + [b3]*64` 或交錯排列（依 B1 實測結果為準）。
+- [x] **Bias 排列對齊**：已於 B1 實測確認逐 channel 計算時直接加純量 bias 再 `pack_vectors` 即可對齊。
 - [ ] **In-place 與記憶體管理**：評估使用 `.square_()` 與 `.mm_()`（若支援）是否可減少單次推論記憶體峰值。
 
 ---

@@ -97,11 +97,12 @@
 * **預設 CKKS 參數組（`cfg_8192`）**：
   * `scheme`: `ts.SCHEME_TYPE.CKKS`
   * `poly_modulus_degree`: `8192`
-  * `coeff_mod_bit_sizes`: `[31, 26, 26, 26, 26, 26, 26, 31]`（支援 6 次 rescale，足夠覆蓋 5 層乘法深度）【第1天確認：依 TenSEAL 官方 MNIST 範例微調至誤差最小】
+  * `coeff_mod_bit_sizes`: `[31, 26, 26, 26, 26, 26, 26, 31]`（**Day 1 已鎖定**：因 `conv2d_im2col` 逐 channel 計算後需 `pack_vectors` 合併，總計消耗 6 次乘法深度，必須使用 8 primes）
   * `global_scale`: `2**26`
   * 產生 `galois_keys` 與 `relin_keys`。
 * **編碼與打包方式**：
-  * Client 端使用 TenSEAL 的 `ts.im2col_encoding` 將單張 `28×28` 影像依據 `kernel_size=(7, 7)`、`stride=(3, 3)` 編碼並加密為單一 `CKKSVector`（同時保留 `windows_nb` 供 Edge 端 `conv2d_im2col` 使用）。
+  * Client 端使用 TenSEAL 的 `ts.im2col_encoding` 將單張 `28×28` 影像依據 `kernel_size=(7, 7)`、`stride=(3, 3)` 編碼並加密為單一 `CKKSVector`（`windows_nb = 64`）。
+  * Edge 端 `fc2` 採 26 次 `dot()`（避免連續兩次 `mm()` 因 slot 未複製導致數值誤差），並以 length-prefixed 二進位封裝為單一 `bytes` 回傳（對外 API `logits_ciphertext_b64` 型別不變，downlink 約 `1.75 MB/sample`）。
 * **安全性斷言**：
   * Client 傳送 Context 前必須呼叫 `ctx.make_context_public(generate_galois_keys=False, generate_relin_keys=False)`（在已生成 keys 後剝除 secret key）。
   * Edge 端反序列化 Context 後**必須執行** `assert not ctx.is_private(), "Security violation: Edge must not hold secret key!"`。
@@ -287,7 +288,7 @@
 
 | 天數 | 全組共同里程碑 | 成員 A（模型/訓練） | 成員 B（CKKS 引擎） | 成員 C（系統/TLS） | 成員 D（Benchmark/Demo/報告） |
 |---|---|---|---|---|---|
-| **Day 1** | ✅ **環境建置與契約鎖定**：已建置 `uv` + Python 3.10（`pyproject.toml`、`uv.lock`）與 `AGENTS.md` | ✅ 建好 EMNIST 資料管線，匯出固定 100 筆測試子集 | 🔄 已建立 `plans/B1`～`B5` 規劃檔，待跑通 TenSEAL 原型 | 生成自簽 TLS 憑證，搭好 FastAPI 骨架與 SHA-256 驗證 | 建立 Repo 結構、JSON Schema 驗證器與 Mock 繪圖腳本 |
+| **Day 1** | ✅ **環境建置與契約鎖定**：已建置 `uv` + Python 3.10（`pyproject.toml`、`uv.lock`）與 `AGENTS.md` | ✅ 建好 EMNIST 資料管線，匯出固定 100 筆測試子集 | ✅ 已跑通 `tenseal==0.3.16` 原型並鎖定 `cfg_8192`（6 層乘法 + `fc2` 26×`dot`） | 生成自簽 TLS 憑證，搭好 FastAPI 骨架與 SHA-256 驗證 | 建立 Repo 結構、JSON Schema 驗證器與 Mock 繪圖腳本 |
 | **Day 2** | **模組獨立跑通**：各模組以契約介面完成單元測試 | ✅ 完成 `model_relu` 與 `model_poly` 訓練，匯出 `safetensors` | 用隨機權重跑通完整加密 CNN 推論，確認誤差 `< 0.1` | 完成 `/session`（含無私鑰斷言）與 `/infer/plain` | 完成 `demo_cli.py` 骨架與報告／簡報大綱初稿 |
 | **Day 3** | **首次端到端串接**：A 的權重 + B 的引擎 + C 的伺服器合體 | ✅ 完成 BN 折疊調校與 `.sha256`，產出 M1/M2 JSON（`plain_poly` 子集 `0.90`） | 載入 A 的正式權重，驗證 100 筆測試集數值誤差 | 整合 B 的推論引擎進 `/infer/he`，跑通 HTTPS 端到端 | 對接 A/B/C 介面，測試一鍵 Benchmark 腳本 |
 | **Day 4** | **核心實驗開跑**：同一台基準機器產出 M1～M4 正式數據 | 協助分析異常誤差樣本，鎖定最終權重版號 | 執行 M5 參數 Sweep（8192 vs 16384），記錄記憶體與延遲 | 優化 TLS 連線複用，補齊分段延遲與 bytes 統計（M3/M4） | 串接真實系統跑通 `demo_cli.py`，確認流程順暢 |
