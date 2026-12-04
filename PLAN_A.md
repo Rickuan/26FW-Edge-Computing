@@ -61,10 +61,10 @@ data/
   - *檢查點*：`test_dataset.py` 8/8 通過，且 100 筆子集數值區間落於 `[-1.0, 1.0]`、標籤介於 `0~25`。
 
 ### Day 2：模型實作、BN 折疊與初版權重交付（關鍵里程碑）
-- [ ] **A2.1** 實作 `src/models/cnn.py`（`ReluCNN`, `PolyCNN`, `fold_batchnorm`）與 `test_cnn.py`。
-- [ ] **A2.2** 實作 `src/cloud/export.py` 與 `test_export.py`（safetensors 6-key 匯出與 `.sha256` 產生）。
-- [ ] **A2.3** 實作 `src/cloud/train.py`（含梯度裁剪與激活範圍監控），完成 `model_relu` 與 `model_poly` 初版訓練（5–10 epochs）並匯出權重。
-  - *檢查點*：交付可用 `artifacts/model_poly.safetensors` + `.sha256` 給成員 B/C 開始串接。
+- [x] **A2.1** 實作 `src/models/cnn.py`（`ReluCNN`, `PolyCNN`, `fold_batchnorm`）與 `test_cnn.py`。
+- [x] **A2.2** 實作 `src/cloud/export.py` 與 `test_export.py`（safetensors 6-key 匯出與 `.sha256` 產生）。
+- [x] **A2.3** 實作 `src/cloud/train.py`（含梯度裁剪與激活範圍監控），完成 `model_relu`（91.06%）與 `model_poly`（90.30%）初版訓練（10 epochs）並匯出權重。
+  - *檢查點*：已產出 `artifacts/model_relu.safetensors`、`artifacts/model_poly.safetensors` + `.sha256`，22/22 單元測試通過，可交付成員 B/C 串接。
 
 ### Day 3：模型調優與 M1 / M2 基準實驗產出
 - [ ] **A3.1** 調校 `model_poly`（學習率、BN、weight decay、epoch 數），記錄訓練曲線與各層激活範圍，匯出正式版權重與更新 `.sha256`。
