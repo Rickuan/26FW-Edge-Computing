@@ -70,7 +70,8 @@
 
 ### 3.1 模型架構與資料前處理契約（成員 A ↔ 成員 B）
 
-* **資料集**：`torchvision.datasets.EMNIST(split="letters")`（26 類，原始標籤 `1~26` 統一減 `1` 轉為 `0~25`；影像需經過標準轉置與水平翻轉修正為正向）。
+* **資料集**：`torchvision.datasets.EMNIST(split="letters")`（26 類，原始標籤 `1~26` 統一減 `1` 轉為 `0~25`；**實作修正**：實測僅需 `transpose(-2, -1)` 即為正向，不可額外做水平翻轉）。
+* **共用測試子集**：`data/test_subset_100.pt` 儲存為 `dict`：`{"images": Tensor(100, 1, 28, 28), "labels": Tensor(100,), "indices": list[int], "seed": 42}`。
 * **輸入正規化**：單通道 `1×28×28` 灰階圖，像素值線性縮放至 **`[-1.0, 1.0]`**（避免數值過大導致 $x^2$ 激活在 CKKS 中溢出）。
 * **統一網路架構（Variant A：全密文 CNN）**：
   1. `conv1`: `Conv2d(in_channels=1, out_channels=4, kernel_size=7, stride=3, padding=0, bias=True)` → 輸出形狀 `(4, 8, 8)`，展平為 `256` 維向量。
@@ -286,9 +287,9 @@
 
 | 天數 | 全組共同里程碑 | 成員 A（模型/訓練） | 成員 B（CKKS 引擎） | 成員 C（系統/TLS） | 成員 D（Benchmark/Demo/報告） |
 |---|---|---|---|---|---|
-| **Day 1** | **環境建置與契約鎖定**：全組用 `uv` 裝好 Python 3.10 + TenSEAL，跑通官方範例，確認本文件第 3 節契約 | 建好 EMNIST 資料管線，匯出固定 100 筆測試子集 | 跑通 TenSEAL `im2col` 與 `square` 最小範例 | 生成自簽 TLS 憑證，搭好 FastAPI 骨架與 SHA-256 驗證 | 建立 Repo 結構、JSON Schema 驗證器與 Mock 繪圖腳本 |
-| **Day 2** | **模組獨立跑通**：各模組以契約介面完成單元測試 | 完成 `model_relu` 與 `model_poly` 初版訓練，匯出 `safetensors` | 用隨機權重跑通完整加密 CNN 推論，確認誤差 `< 0.1` | 完成 `/session`（含無私鑰斷言）與 `/infer/plain` | 完成 `demo_cli.py` 骨架與報告／簡報大綱初稿 |
-| **Day 3** | **首次端到端串接**：A 的權重 + B 的引擎 + C 的伺服器合體 | 調整 BN 折疊與學習率提升 `model_poly` 準確率，產出 M1/M2 JSON | 載入 A 的正式權重，驗證 100 筆測試集數值誤差 | 整合 B 的推論引擎進 `/infer/he`，跑通 HTTPS 端到端 | 對接 A/B/C 介面，測試一鍵 Benchmark 腳本 |
+| **Day 1** | ✅ **環境建置與契約鎖定**：已建置 `uv` + Python 3.10（`pyproject.toml`、`uv.lock`）與 `AGENTS.md` | ✅ 建好 EMNIST 資料管線，匯出固定 100 筆測試子集 | 🔄 已建立 `plans/B1`～`B5` 規劃檔，待跑通 TenSEAL 原型 | 生成自簽 TLS 憑證，搭好 FastAPI 骨架與 SHA-256 驗證 | 建立 Repo 結構、JSON Schema 驗證器與 Mock 繪圖腳本 |
+| **Day 2** | **模組獨立跑通**：各模組以契約介面完成單元測試 | ✅ 完成 `model_relu` 與 `model_poly` 訓練，匯出 `safetensors` | 用隨機權重跑通完整加密 CNN 推論，確認誤差 `< 0.1` | 完成 `/session`（含無私鑰斷言）與 `/infer/plain` | 完成 `demo_cli.py` 骨架與報告／簡報大綱初稿 |
+| **Day 3** | **首次端到端串接**：A 的權重 + B 的引擎 + C 的伺服器合體 | ✅ 完成 BN 折疊調校與 `.sha256`，產出 M1/M2 JSON（`plain_poly` 子集 `0.90`） | 載入 A 的正式權重，驗證 100 筆測試集數值誤差 | 整合 B 的推論引擎進 `/infer/he`，跑通 HTTPS 端到端 | 對接 A/B/C 介面，測試一鍵 Benchmark 腳本 |
 | **Day 4** | **核心實驗開跑**：同一台基準機器產出 M1～M4 正式數據 | 協助分析異常誤差樣本，鎖定最終權重版號 | 執行 M5 參數 Sweep（8192 vs 16384），記錄記憶體與延遲 | 優化 TLS 連線複用，補齊分段延遲與 bytes 統計（M3/M4） | 串接真實系統跑通 `demo_cli.py`，確認流程順暢 |
 | **Day 5** | **數據凍結（Code Freeze）**：所有實驗 JSON 收齊，停止改動核心程式 | 整理模型訓練曲線與多項式激活實驗數據 | 整理 CKKS 誤差分佈與參數權衡分析 | 整理系統架構圖、安全性驗證截圖與延遲數據 | 執行 `plot_results.py` 產出全部正式圖表 |
 | **Day 6** | **報告與簡報衝刺**：完成技術報告初稿與簡報製作 | 撰寫「模型設計與 HE 友善訓練」章節 | 撰寫「CKKS 密碼學設計與誤差／參數分析」章節 | 撰寫「系統架構、威脅模型與 TLS 防護」章節 | 統整全篇報告、製作簡報投影片與數據解讀 |
@@ -301,9 +302,12 @@
 ```text
 .
 ├── README.md                    # 一鍵安裝與啟動 Client / Edge / Demo 指令
-├── BLUEPRINT2.md                # 本文件（7 天衝刺總藍圖）
+├── AGENTS.md                    # AI 代理人與團隊工程協作規範
+├── BLUEPRINTv2.md               # 本文件（7 天衝刺總藍圖）
+├── .python-version              # 鎖定 Python 3.10
 ├── pyproject.toml               # uv 依賴鎖定（Python 3.10）
 ├── uv.lock
+├── plans/                       # 各工項規劃與進度檔（完成後加 .done. 前綴）
 ├── artifacts/                   # 匯出的模型權重與雜湊（.safetensors, .sha256）
 ├── certs/                       # 自簽憑證（*.key 必須加入 .gitignore）
 ├── data/                        # EMNIST 資料集與 test_subset_100.pt（大檔進 .gitignore）
@@ -319,7 +323,7 @@
 │   ├── run_benchmarks.py        # 依序執行 M1~M5 並輸出 JSON
 │   ├── plot_results.py          # 從 results/raw/ 自動生成圖表
 │   └── demo_cli.py              # 課堂展示用互動式 Demo
-├── tests/                       # 單元測試（加解密誤差、無私鑰斷言、hash 驗證）
+├── tests/                       # 跨模組整合測試（單元測試採鄰近命名 `*_test.py`）
 ├── results/
 │   ├── raw/                     # 實驗 JSON 輸出
 │   └── figures/                 # 自動生成的 PNG/PDF 圖表
