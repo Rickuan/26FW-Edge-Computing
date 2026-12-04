@@ -11,17 +11,37 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import time
 from pathlib import Path
 from typing import Any
 
 import torch
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, TensorDataset
 
-from src.cloud.dataset import DEFAULT_DATA_DIR, DEFAULT_SEED, DEFAULT_SUBSET_PATH, get_emnist_dataloaders, load_test_subset
+from src.cloud.dataset import (
+    DEFAULT_DATA_DIR,
+    DEFAULT_SEED,
+    DEFAULT_SUBSET_PATH,
+    fix_emnist_orientation,
+    get_emnist_datasets,
+    load_test_subset,
+    normalize_to_neg_one_one,
+)
 from src.cloud.export import export_model_safetensors, load_model_from_safetensors, verify_model_sha256
 from src.models.cnn import PolyCNN, ReluCNN, _BaseLetterCNN
+
+
+def _to_fast_tensor_dataset(emnist_ds: Any) -> TensorDataset:
+    """Preload EMNIST uint8 tensors into memory with identical preprocessing."""
+    images = emnist_ds.data.to(dtype=torch.float32).div_(255.0).unsqueeze(1)
+    images = normalize_to_neg_one_one(fix_emnist_orientation(images))
+    labels = emnist_ds.targets.to(dtype=torch.long) - 1
+    ref_img, ref_lbl = emnist_ds[0]
+    assert torch.allclose(images[0], ref_img, atol=1e-6), "Fast preload image mismatch"
+    assert int(labels[0].item()) == int(ref_lbl), "Fast preload label mismatch"
+    return TensorDataset(images, labels)
 
 
 class ActivationMonitor:
@@ -104,6 +124,7 @@ def train_model(
     data_dir: str | Path = DEFAULT_DATA_DIR,
     output_path: str | Path | None = None,
     sha256_path: str | Path | None = None,
+    history_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Train ReluCNN or PolyCNN, fold BN, and export safetensors + optional SHA-256."""
     set_seed(seed)
@@ -111,11 +132,18 @@ def train_model(
     model_cls: type[_BaseLetterCNN] = PolyCNN if model_type == "poly" else ReluCNN
     model = model_cls(use_bn=use_bn).to(device)
 
-    train_loader, test_loader = get_emnist_dataloaders(
-        data_dir=data_dir,
+    raw_train_ds, raw_test_ds = get_emnist_datasets(data_dir=data_dir, download=True)
+    gen = torch.Generator().manual_seed(seed)
+    train_loader = DataLoader(
+        _to_fast_tensor_dataset(raw_train_ds),
         batch_size=batch_size,
-        download=True,
-        seed=seed,
+        shuffle=True,
+        generator=gen,
+    )
+    test_loader = DataLoader(
+        _to_fast_tensor_dataset(raw_test_ds),
+        batch_size=batch_size,
+        shuffle=False,
     )
     criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
@@ -124,6 +152,7 @@ def train_model(
     best_acc = -1.0
     best_state = copy.deepcopy(model.state_dict())
     best_act_stats: dict[str, dict[str, float]] = {}
+    history: list[dict[str, Any]] = []
     t0 = time.perf_counter()
 
     print(f"Training {model_cls.__name__} (use_bn={use_bn}) on {device} for {epochs} epochs...")
@@ -154,10 +183,25 @@ def train_model(
             f"act1(max={a1.get('max_abs', 0):.2f}, p99={a1.get('p99_abs', 0):.2f}) | "
             f"act2(max={a2.get('max_abs', 0):.2f}, p99={a2.get('p99_abs', 0):.2f})"
         )
+        history.append(
+            {
+                "epoch": epoch,
+                "train_loss": round(running_loss / seen, 6),
+                "val_loss": round(val_loss, 6),
+                "val_acc": round(val_acc, 6),
+                "act1": a1,
+                "act2": a2,
+            }
+        )
         if val_acc > best_acc:
             best_acc = val_acc
             best_state = copy.deepcopy(model.state_dict())
             best_act_stats = act_stats
+
+    if history_path is not None:
+        hist_file = Path(history_path)
+        hist_file.parent.mkdir(parents=True, exist_ok=True)
+        hist_file.write_text(json.dumps(history, indent=2), encoding="utf-8")
 
     model.load_state_dict(best_state)
     out = Path(output_path) if output_path else Path(f"artifacts/model_{model_type}.safetensors")
@@ -211,6 +255,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--sha256", type=Path, default=None)
+    parser.add_argument("--history-out", type=Path, default=None)
     args = parser.parse_args()
 
     train_model(
@@ -224,6 +269,7 @@ def main() -> None:
         seed=args.seed,
         output_path=args.output,
         sha256_path=args.sha256,
+        history_path=args.history_out,
     )
 
 
