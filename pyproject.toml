@@ -6,6 +6,7 @@ readme = "BLUEPRINTv2.md"
 requires-python = ">=3.10,<3.11"
 dependencies = [
     "safetensors>=0.8.0",
+    "tenseal>=0.3.16",
     "torch>=2.14.1",
     "torchvision>=0.29.2",
 ]

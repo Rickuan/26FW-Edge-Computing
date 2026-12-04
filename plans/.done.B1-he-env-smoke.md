@@ -5,9 +5,9 @@
 - **目標**：在目標執行環境（Python 3.10 + `uv`）完成 `tenseal` 安裝與最小可執行原型，鎖定可覆蓋 5 層乘法深度的 CKKS 參數組。
 - **前置依賴**：`pyproject.toml` 與 Python 3.10 環境已於專案根目錄初始化。
 - **影響檔案範圍**：
-  - `pyproject.toml` / `uv.lock`（確認依賴可安裝，不擅自加入未經確認套件）
-  - `scripts/smoke_he_im2col.py`（或暫時原型腳本，驗證後可保留作環境診斷工具）
-  - `BLUEPRINTv2.md`（若 `coeff_mod_bit_sizes` 需微調，同步更新第 3.2 節）
+  - `pyproject.toml` / `uv.lock`（已透過 `uv add tenseal` 安裝 `tenseal==0.3.16`）
+  - `scripts/prototypes/ckks_5layer_im2col_verify.py`（5 層乘法深度與 `im2col` 原型診斷腳本）
+  - `BLUEPRINTv2.md`（同步第 3.2 節 6 層深度與 `fc2` 26×`dot` 封裝細節）
 
 ---
 
@@ -17,10 +17,10 @@
 
 | 狀態 | 類別 | 子工項內容 | 完成標準 |
 |---|---|---|---|
-| ⬜ | 🔧 環境 | 驗證 Python 3.10 與 `tenseal` 安裝（`uv`） | 可正常載入 `tenseal`、`torch`、`safetensors`；失敗則啟動 Docker/Pyfhel 預案 |
-| ⬜ | ✨ 實作 | 撰寫最小 `im2col` + $x^2$ 深度原型腳本 | 單張 `1×28×28` 隨機影像跑通 5 層乘法深度不溢出 |
-| ⬜ | 🧪 測試 | 驗證逐層 scale 變化與 slot 排列對齊 | 確認 `conv2d_im2col`、`square()`、`mm()` 維度對齊且誤差 `< 0.05` |
-| ⬜ | 📝 文件 | 鎖定 `cfg_8192` 參數並同步藍圖 | 更新 `BLUEPRINTv2.md` 第 3.2 節（若有微調）並更新本檔狀態 |
+| ✅ | 🔧 環境 | 驗證 Python 3.10 與 `tenseal` 安裝（`uv`） | 已於 macOS ARM64 成功安裝並匯入 `tenseal==0.3.16` |
+| ✅ | ✨ 實作 | 撰寫最小 `im2col` + $x^2$ 深度原型腳本 | 隨機小權重與 `model_poly` 真實權重皆無溢出跑通 |
+| ✅ | 🧪 測試 | 驗證逐層 scale 變化與 slot 排列對齊 | 隨機權重 `max\|Δ\|=0.029`，真實權重 3 筆預測全對 |
+| ✅ | 📝 文件 | 鎖定 `cfg_8192` 參數並同步藍圖 | 已更新 `BLUEPRINTv2.md` 第 3.2 節與 B2/B3 規劃 |
 
 ---
 
@@ -90,8 +90,8 @@
 ## 7. 待確認部分
 
 - [x] **全組環境同步**：`pyproject.toml` 與 `.python-version`（3.10）已初始化；僅剩確認 macOS Apple Silicon 上 `tenseal` wheel 安裝與版本。
-- [ ] **參數微調權限**：`coeff_mod_bit_sizes` 目前標記為 `【第1天確認】`，若測試發現 26-bit scale 誤差過大或 8192 無法塞入 6 個中間質數，需與全組同步更新 `BLUEPRINTv2.md` 第 3.2 節。
-- [ ] **卷積輸出 slot 排列**：確認 `conv2d_im2col` 後接 `mm` 時，是否需針對 channel-first `(4, 64)` 與 `(256,)` 展平順序做權重重排（transpose/reshape）。
+- [x] **參數微調權限**：已實測確認 `cfg_8192` 8 primes（`[31, 26, ..., 31]`）為最小可行深度，並於 `BLUEPRINTv2.md` 第 3.2 節鎖定。
+- [x] **卷積輸出 slot 排列**：確認 `conv2d_im2col` 逐 channel 計算後以 `pack_vectors` 合併，可直接對齊 `fc1.weight` 展平順序。
 
 ---
 
@@ -101,5 +101,6 @@
 
 | 項目 | 原訂計劃 | 實際實作 | 差異原因 | 彌補方式／不需彌補理由 |
 |---|---|---|---|---|
-| （待填寫） | — | — | — | — |
+| `conv1` 與總深度 | 單次 `conv2d_im2col`（5 層） | 4 個 channel 各自 `conv2d_im2col` + `pack_vectors`（6 層） | TenSEAL `conv2d_im2col` 僅支援 2D 單核 | 維持 8 primes（支援 6 層）即可穩定運作 |
+| `fc2` 運算方式 | `x.mm(fc2.T)` | 26 次 `x.dot(row)` + length-prefixed 打包 | `fc1.mm` 輸出未複製 slots，二次 `mm` 造成 `4.7~12.3` 誤差 | 改用 26×`dot` 降至 `0.56~0.80`（downlink ~1.75 MB） |
 

@@ -49,7 +49,7 @@
     - 輸入：形狀 `(28, 28)` 或 `(1, 28, 28)`、數值範圍 `[-1.0, 1.0]`。
     - 輸出：`(ciphertext_bytes, windows_nb)`，對應 C 線 `POST /infer/he` 之 `ciphertext_b64` 與 `windows_nb`。
   - `decrypt_logits(logits_bytes: bytes, num_classes: int = 26) -> list[float]`：
-    - 輸入：Edge 回傳的序列化 `CKKSVector` bytes。
+    - 輸入：Edge 回傳的 length-prefixed 26 份單值密文打包 `bytes`。
     - 輸出：長度為 `26` 的明文浮點數 logits 列表。
 
 ---
@@ -64,7 +64,7 @@
    - 檢查輸入張量維度為 `28×28`（自動擠壓單通道 `1×28×28`），確認數值無 `NaN/Inf`。
    - 呼叫 `ts.im2col_encoding(self._ctx, img_2d, kernel_x=7, kernel_y=7, stride=3)` 取得 `(enc_vec, windows_nb)` 並序列化為 `bytes`。
 4. **密文 Logits 解密**：
-   - 使用持有私鑰的 `self._ctx` 呼叫 `ts.ckks_vector_from(self._ctx, logits_bytes).decrypt()`，切片取前 `26` 維（因 CKKS slot 可能補齊或為 `num_classes` 長度）。
+   - 依 B1 定案的方案 A，將 `logits_bytes` 依 length-prefixed 格式拆解為 26 份單值密文 `bytes`，逐一以 `ts.ckks_vector_from(self._ctx, blob).decrypt()[0]` 解密還原（合計約 11 ms）。
 
 ---
 
