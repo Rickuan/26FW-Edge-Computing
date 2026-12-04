@@ -1,0 +1,47 @@
+{
+  "experiment_id": "he_mock_8192_n100",
+  "mode": "he",
+  "ckks_params": {
+    "poly_modulus_degree": 8192,
+    "coeff_mod_bit_sizes": [
+      31,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      31
+    ],
+    "global_scale_bits": 26
+  },
+  "dataset": {
+    "split": "test_subset",
+    "num_samples": 100,
+    "seed": 42
+  },
+  "metrics": {
+    "top1_accuracy": 0.87,
+    "argmax_match_rate_vs_plain_poly": 0.99,
+    "max_abs_logit_diff": 0.015,
+    "mean_abs_logit_diff": 0.003
+  },
+  "latency_ms": {
+    "end_to_end_mean": 368,
+    "end_to_end_p95": 404.8,
+    "client_encrypt_mean": 10,
+    "network_roundtrip_mean": 5,
+    "edge_infer_mean": 350,
+    "client_decrypt_mean": 3
+  },
+  "communication_bytes": {
+    "public_context_once": 13107200,
+    "uplink_payload_per_sample": 393216,
+    "downlink_payload_per_sample": 131072
+  },
+  "environment": {
+    "python_version": "3.10 (mock)",
+    "cpu_model": "synthetic",
+    "git_commit": "mock"
+  }
+}

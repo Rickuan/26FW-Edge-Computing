@@ -4,7 +4,7 @@
 
 | 進度 | 工項 | 交付物 |
 |---|---|---|
-| ⬜ | 📊 Day 1　結果契約與繪圖 | `results/raw/` 模擬 JSON、`scripts/plot_results.py`、三張預覽圖 |
+| ✅ | 📊 Day 1　結果契約與繪圖（本機） | 六份 mock、三張 PNG／PDF 預覽、四項自動測試通過 |
 | ⬜ | 🖥️ Day 2　展示流程與報告骨架 | `scripts/demo_cli.py`、技術報告與投影片大綱 |
 | ⬜ | 🔗 Day 3　三方整合 | `scripts/run_benchmarks.py`、單張真實 HTTPS 展示 |
 | ⬜ | ⏱️ Day 4　單機基準 | 同環境產出的 M1～M5 JSON、執行條件紀錄 |
@@ -23,6 +23,16 @@
 | 通訊量與參數 | 分面展示 M3/M4 每張上下行 bytes、單次 session 的 public context bytes，以及 M5 各設定的大小、平均延遲與最大 logit 誤差。與 C 約定 payload 的量測層級，圖上明列單位。 |
 
 **檢查點**　六份 mock 可重畫三圖。缺欄位或準確率超出 0～1 時回報檔名與欄位；正式圖的輸入清單排除 mock。將驗證與繪圖測試放在 `tests/`。
+
+本機重跑（repo 根目錄，PowerShell）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/validate_results.py results/raw
+.\.venv\Scripts\python.exe scripts/plot_results.py --source mock
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+以 Python 3.13.3 與 Matplotlib 3.11.2 驗證本機預覽，並另以 A 分支四份基準 JSON 驗證格式。正式實驗使用全組的 Python 3.10／uv 環境；團隊仍需確認 C 的網路計時與 payload 口徑。
 
 ## Day 2｜完成 Demo 骨架與講解順序
 

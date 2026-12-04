@@ -1,0 +1,47 @@
+{
+  "experiment_id": "he_sweep_mock_16384_n50",
+  "mode": "he_sweep",
+  "ckks_params": {
+    "poly_modulus_degree": 16384,
+    "coeff_mod_bit_sizes": [
+      31,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      31
+    ],
+    "global_scale_bits": 26
+  },
+  "dataset": {
+    "split": "test_subset",
+    "num_samples": 50,
+    "seed": 42
+  },
+  "metrics": {
+    "top1_accuracy": 0.88,
+    "argmax_match_rate_vs_plain_poly": 1,
+    "max_abs_logit_diff": 0.009,
+    "mean_abs_logit_diff": 0.002
+  },
+  "latency_ms": {
+    "end_to_end_mean": 718,
+    "end_to_end_p95": 789.8000000000001,
+    "client_encrypt_mean": 10,
+    "network_roundtrip_mean": 5,
+    "edge_infer_mean": 700,
+    "client_decrypt_mean": 3
+  },
+  "communication_bytes": {
+    "public_context_once": 26214400,
+    "uplink_payload_per_sample": 786432,
+    "downlink_payload_per_sample": 262144
+  },
+  "environment": {
+    "python_version": "3.10 (mock)",
+    "cpu_model": "synthetic",
+    "git_commit": "mock"
+  }
+}
