@@ -1,0 +1,21 @@
+[project]
+name = "edge-privacy-ckks"
+version = "0.1.0"
+description = "Privacy-preserving handwriting recognition on Edge using CKKS homomorphic encryption"
+readme = "BLUEPRINTv2.md"
+requires-python = ">=3.10,<3.11"
+dependencies = [
+    "safetensors>=0.8.0",
+    "torch>=2.14.1",
+    "torchvision>=0.29.2",
+]
+
+[tool.pytest.ini_options]
+python_files = ["*_test.py", "test_*.py"]
+pythonpath = ["."]
+testpaths = ["src", "tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
