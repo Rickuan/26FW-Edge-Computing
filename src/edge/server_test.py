@@ -27,7 +27,7 @@ def _write_synthetic_weights(directory: Path) -> tuple[Path, Path, str]:
         "fc1.weight": (rng.standard_normal((64, 256)) * 0.05).astype(np.float32),
         "fc1.bias": np.zeros((64,), dtype=np.float32),
         "fc2.weight": (rng.standard_normal((26, 64)) * 0.05).astype(np.float32),
-        "fc2.bias": np.zeros((26,), dtype=np.float32),
+        "fc2.bias": np.linspace(-0.5, 0.5, 26, dtype=np.float32),
     }
     weights_path = directory / "model_poly.safetensors"
     save_file(tensors, str(weights_path))
