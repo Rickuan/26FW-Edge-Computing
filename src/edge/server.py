@@ -10,6 +10,7 @@ import threading
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, AsyncIterator
 from uuid import uuid4
@@ -22,7 +23,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from safetensors.numpy import load_file
 
-from src.he.codec import decode_b64
+from src.he.codec import decode_b64, encode_b64
 from src.he.edge_inferencer import EncryptedCNNInferencer
 
 DEFAULT_WEIGHTS_PATH = Path("artifacts/model_poly.safetensors")
@@ -70,6 +71,29 @@ class InferPlainResponse(BaseModel):
 
     logits: list[float]
     edge_compute_ms: float
+
+
+class InferHERequest(BaseModel):
+    """Request schema for POST /infer/he."""
+
+    session_id: str = Field(..., min_length=1)
+    ciphertext_b64: str = Field(..., min_length=1)
+    windows_nb: int = Field(..., gt=0)
+
+
+class InferHEResponse(BaseModel):
+    """Response schema for POST /infer/he."""
+
+    logits_ciphertext_b64: str
+    edge_compute_ms: float
+
+
+@dataclass
+class _SessionEntry:
+    """In-memory verified public TenSEAL context paired with a per-session lock."""
+
+    ctx: ts.Context
+    lock: threading.Lock
 
 
 class _PlainPolyNumpyInferencer:
@@ -134,18 +158,36 @@ def _validate_plain_image(image_list: list[Any]) -> np.ndarray:
 
 
 def _store_session_lru(
-    sessions: OrderedDict[str, ts.Context],
+    sessions: OrderedDict[str, _SessionEntry],
     lock: threading.Lock,
     max_sessions: int,
     ctx: ts.Context,
 ) -> str:
     """Register a verified public TenSEAL context under an LRU-bounded store."""
     session_id = str(uuid4())
+    entry = _SessionEntry(ctx=ctx, lock=threading.Lock())
     with lock:
         if len(sessions) >= max_sessions:
             sessions.popitem(last=False)
-        sessions[session_id] = ctx
+        sessions[session_id] = entry
     return session_id
+
+
+def _lookup_session_lru(
+    sessions: OrderedDict[str, _SessionEntry],
+    lock: threading.Lock,
+    session_id: str,
+) -> _SessionEntry:
+    """Look up a registered session and mark it recently used."""
+    with lock:
+        entry = sessions.get(session_id)
+        if entry is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Session not found; please register via POST /session",
+            )
+        sessions.move_to_end(session_id)
+        return entry
 
 
 def create_app(
@@ -227,6 +269,46 @@ def create_app(
         logits = plain_inferencer.infer(image_2d)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         return InferPlainResponse(logits=logits, edge_compute_ms=elapsed_ms)
+
+    @app.post("/infer/he", response_model=InferHEResponse)
+    def infer_he(payload: InferHERequest, request: Request) -> InferHEResponse:
+        entry = _lookup_session_lru(
+            sessions=request.app.state.sessions,
+            lock=request.app.state.sessions_lock,
+            session_id=payload.session_id,
+        )
+        try:
+            ciphertext_bytes = decode_b64(payload.ciphertext_b64)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        he_inferencer: EncryptedCNNInferencer = request.app.state.he_inferencer
+        try:
+            with entry.lock:
+                t0 = time.perf_counter()
+                logits_ct_bytes = he_inferencer.infer(
+                    public_context=entry.ctx,
+                    ciphertext_bytes=ciphertext_bytes,
+                    windows_nb=payload.windows_nb,
+                )
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        except AssertionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid ciphertext or HE inference input: {exc}",
+            ) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"HE inference failed: {exc}",
+            ) from exc
+
+        return InferHEResponse(
+            logits_ciphertext_b64=encode_b64(logits_ct_bytes),
+            edge_compute_ms=elapsed_ms,
+        )
 
     return app
 
