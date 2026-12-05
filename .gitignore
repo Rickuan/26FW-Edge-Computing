@@ -223,6 +223,7 @@ __marimo__/
 .DS_Store
 data/EMNIST/
 certs/*.key
+certs/*.crt
 certs/*_key.pem
 *.sk
 .env.*
