@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 from safetensors.numpy import save_file
 
 from src.edge.server import create_app
-from src.he.codec import encode_b64
+from src.he.client_crypto import CKKSContextManager
+from src.he.codec import DEFAULT_CKKS_CONFIG, decode_b64, encode_b64
 from src.models.cnn import PolyCNN
 
 
@@ -168,3 +169,97 @@ def test_infer_plain_matches_pytorch_reference_and_validates_input(tmp_path: Pat
             json={"image_list": np.full((28, 28), 2.5, dtype=np.float32).tolist()},
         )
         assert out_of_range.status_code == 422
+
+
+def test_infer_he_unknown_session_returns_404(tmp_path: Path) -> None:
+    weights_path, sha_path, _ = _write_synthetic_weights(tmp_path)
+
+    app = create_app(weights_path=weights_path, sha256_path=sha_path)
+    with TestClient(app) as client:
+        res = client.post(
+            "/infer/he",
+            json={
+                "session_id": "non-existent-session",
+                "ciphertext_b64": encode_b64(b"dummy"),
+                "windows_nb": 64,
+            },
+        )
+        assert res.status_code == 404
+
+
+def test_infer_he_invalid_payload_returns_400_or_422(tmp_path: Path) -> None:
+    weights_path, sha_path, _ = _write_synthetic_weights(tmp_path)
+    pub_b64 = encode_b64(_make_small_ckks_context().serialize(save_secret_key=False))
+
+    app = create_app(weights_path=weights_path, sha256_path=sha_path)
+    with TestClient(app) as client:
+        session_id = client.post("/session", json={"public_context": pub_b64}).json()["session_id"]
+
+        bad_win = client.post(
+            "/infer/he",
+            json={
+                "session_id": session_id,
+                "ciphertext_b64": encode_b64(b"dummy"),
+                "windows_nb": 0,
+            },
+        )
+        assert bad_win.status_code == 422
+
+        bad_b64 = client.post(
+            "/infer/he",
+            json={
+                "session_id": session_id,
+                "ciphertext_b64": "not!valid!b64",
+                "windows_nb": 64,
+            },
+        )
+        assert bad_b64.status_code == 400
+
+        bad_ct = client.post(
+            "/infer/he",
+            json={
+                "session_id": session_id,
+                "ciphertext_b64": encode_b64(b"corrupt-ciphertext"),
+                "windows_nb": 64,
+            },
+        )
+        assert bad_ct.status_code == 400
+
+
+def test_infer_he_roundtrip_accuracy(tmp_path: Path) -> None:
+    weights_path, sha_path, _ = _write_synthetic_weights(tmp_path)
+    rng = np.random.default_rng(123)
+    img = rng.uniform(-1.0, 1.0, size=(28, 28)).astype(np.float32)
+
+    crypto = CKKSContextManager(DEFAULT_CKKS_CONFIG)
+    pub_b64 = encode_b64(crypto.export_public_context_bytes())
+    ct_bytes, windows_nb = crypto.encrypt_image(img)
+    assert windows_nb == 64
+
+    app = create_app(weights_path=weights_path, sha256_path=sha_path)
+    with TestClient(app) as client:
+        session_id = client.post("/session", json={"public_context": pub_b64}).json()["session_id"]
+
+        plain_res = client.post("/infer/plain", json={"image_list": img.tolist()})
+        assert plain_res.status_code == 200
+        plain_logits = np.asarray(plain_res.json()["logits"], dtype=np.float64)
+
+        he_res = client.post(
+            "/infer/he",
+            json={
+                "session_id": session_id,
+                "ciphertext_b64": encode_b64(ct_bytes),
+                "windows_nb": windows_nb,
+            },
+        )
+        assert he_res.status_code == 200
+        he_body = he_res.json()
+        assert he_body["edge_compute_ms"] > 0.0
+
+        he_logits = np.asarray(
+            crypto.decrypt_logits(decode_b64(he_body["logits_ciphertext_b64"])),
+            dtype=np.float64,
+        )
+        max_diff = float(np.max(np.abs(he_logits - plain_logits)))
+        assert max_diff < 0.1
+        assert int(np.argmax(he_logits)) == int(np.argmax(plain_logits))
