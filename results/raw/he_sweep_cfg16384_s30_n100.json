@@ -1,0 +1,47 @@
+{
+  "experiment_id": "he_sweep_cfg16384_s30_n100",
+  "mode": "he_sweep",
+  "ckks_params": {
+    "poly_modulus_degree": 16384,
+    "coeff_mod_bit_sizes": [
+      40,
+      30,
+      30,
+      30,
+      30,
+      30,
+      30,
+      40
+    ],
+    "global_scale_bits": 30
+  },
+  "dataset": {
+    "split": "test_subset",
+    "num_samples": 100,
+    "seed": 42
+  },
+  "metrics": {
+    "top1_accuracy": 0.9,
+    "argmax_match_rate_vs_plain_poly": 1.0,
+    "max_abs_logit_diff": 0.206695,
+    "mean_abs_logit_diff": 0.041505
+  },
+  "latency_ms": {
+    "end_to_end_mean": 1734.7643,
+    "end_to_end_p95": 1804.2158,
+    "client_encrypt_mean": 18.3757,
+    "network_roundtrip_mean": 0.0,
+    "edge_infer_mean": 1692.0096,
+    "client_decrypt_mean": 24.379
+  },
+  "communication_bytes": {
+    "public_context_once": 245350774,
+    "uplink_payload_per_sample": 1084201,
+    "downlink_payload_per_sample": 5128504
+  },
+  "environment": {
+    "python_version": "3.10.22",
+    "cpu_model": "Apple M1",
+    "git_commit": "02d21d8"
+  }
+}
