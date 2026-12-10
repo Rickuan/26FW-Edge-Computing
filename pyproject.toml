@@ -18,6 +18,9 @@ dependencies = [
 python_files = ["*_test.py", "test_*.py"]
 pythonpath = ["."]
 testpaths = ["src", "tests"]
+markers = [
+    "slow: marks tests that run full 100-sample CKKS inference",
+]
 
 [dependency-groups]
 dev = [
