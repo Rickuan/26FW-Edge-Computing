@@ -8,21 +8,26 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 
-from scripts.run_benchmarks import ROOT, execute, steps
+from scripts.run_benchmarks import ROOT, check_results, execute, steps
 
 
 def fixture_runner(command, *, cwd, check):
-    """Replay A/C's real result format; synthesize only the missing sweep."""
+    """Replay A/C's real result format and simulate B5's four named outputs."""
     assert cwd == ROOT and check
     args = command[3:]
     output = Path(args[args.index("--output-dir") + 1])
     if command[2] == "scripts.run_he_sweep":
-        for degree in (8192, 16384):
+        count = int(args[args.index("--num-samples") + 1])
+        tags = args[args.index("--tags") + 1:args.index("--output-dir")]
+        for tag in tags:
+            degree, scale = map(int, tag.removeprefix("cfg").split("_s"))
+            outer = 40 if degree == 16384 else {24: 30, 26: 31}[scale]
             row = json.loads((ROOT / "results/raw/he_cfg8192_subset100.json").read_text())
-            row.update(mode="he_sweep", experiment_id=f"he_sweep_{degree}")
-            row["dataset"]["num_samples"] = 50
-            row["ckks_params"]["poly_modulus_degree"] = degree
-            (output / f"he_sweep_{degree}.json").write_text(json.dumps(row))
+            row.update(mode="he_sweep", experiment_id=f"he_sweep_{tag}_n{count}")
+            row["dataset"]["num_samples"] = count
+            row["ckks_params"] = dict(poly_modulus_degree=degree, global_scale_bits=scale,
+                                      coeff_mod_bit_sizes=[outer] + [scale] * 6 + [outer])
+            (output / f'{row["experiment_id"]}.json').write_text(json.dumps(row))
         return
     mode = args[args.index("--mode") + 1]
     tag = "full" if "--split" in args and args[args.index("--split") + 1] == "full" else "subset100"
@@ -46,9 +51,36 @@ class RunnerTests(unittest.TestCase):
             full = execute(self.plan, self.output, {}, fixture_runner)
             core = execute(self.plan[:-1], self.output, {}, fixture_runner)
         self.assertNotEqual(full, core)
-        self.assertEqual(len(list(full.glob("*.json"))), 8)
+        self.assertEqual({p.stem for p in full.glob("he_sweep_*.json")}, {
+            "he_sweep_cfg8192_s24_n100", "he_sweep_cfg8192_s26_n100",
+            "he_sweep_cfg16384_s26_n100", "he_sweep_cfg16384_s30_n100",
+        })
+        self.assertEqual(len(list(full.glob("*.json"))), 10)
         self.assertEqual(len(list(core.glob("*.json"))), 6)
         self.assertEqual(json.loads((full / "metadata/run.json").read_text())["status"], "complete")
+
+    def test_reject_invalid_sweep(self):
+        step = self.plan[-1]
+        for case, message in (("50 samples", "100 samples"), ("missing", "JSON count"),
+                              ("duplicate", "four B5"), ("wrong chain", "four B5")):
+            with self.subTest(case=case), tempfile.TemporaryDirectory(dir=self.output) as tmp:
+                folder = Path(tmp)
+                fixture_runner([sys.executable, "-m", *step.args, "--output-dir", tmp],
+                               cwd=ROOT, check=True)
+                first, second, *_ = sorted(folder.glob("*.json"))
+                row = json.loads(first.read_text())
+                if case == "missing":
+                    first.unlink()
+                else:
+                    if case == "50 samples":
+                        row["dataset"]["num_samples"] = 50
+                    elif case == "duplicate":
+                        row["ckks_params"] = json.loads(second.read_text())["ckks_params"]
+                    else:
+                        row["ckks_params"]["coeff_mod_bit_sizes"][0] += 1
+                    first.write_text(json.dumps(row))
+                with self.assertRaisesRegex(ValueError, message):
+                    check_results(folder, step)
 
     def test_partial_failure_preserves_only_validated_stages(self):
         def broken(command, **kwargs):

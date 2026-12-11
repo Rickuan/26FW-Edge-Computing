@@ -22,6 +22,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SUBSET = Path("data/test_subset_100.pt")
 POLY = Path("artifacts/model_poly.safetensors")
 RELU = Path("artifacts/model_relu.safetensors")
+SUBSET_SIZE = 100
+# B5 selects each configuration by tag. Validate the parameters recorded in its JSON.
+SWEEP_CONFIGS = {
+    "cfg8192_s24": (8192, 24, (30, 24, 24, 24, 24, 24, 24, 30)),
+    "cfg8192_s26": (8192, 26, (31, 26, 26, 26, 26, 26, 26, 31)),
+    "cfg16384_s26": (16384, 26, (40, 26, 26, 26, 26, 26, 26, 40)),
+    "cfg16384_s30": (16384, 30, (40, 30, 30, 30, 30, 30, 30, 40)),
+}
 
 
 @dataclass(frozen=True)
@@ -39,7 +47,8 @@ def steps(core_only, url, ca_cert):
         yield Step(mode, "test_subset", ("src.client.run_client", "--mode", mode, "--url", url,
                                          "--ca-cert", str(ca_cert)))
     if not core_only:
-        yield Step("he_sweep", "test_subset", ("scripts.run_he_sweep", "--num-samples", "50"))
+        yield Step("he_sweep", "test_subset", ("scripts.run_he_sweep", "--num-samples",
+                                              str(SUBSET_SIZE), "--tags", *SWEEP_CONFIGS))
 
 
 def digest(path):
@@ -49,7 +58,8 @@ def digest(path):
 def check_results(folder, step):
     files = sorted(folder.glob("*.json"))
     sweep = step.mode == "he_sweep"
-    if not files or (not sweep and len(files) != 1):
+    expected_files = len(SWEEP_CONFIGS) if sweep else 1
+    if len(files) != expected_files:
         raise ValueError(f"{step.mode}: unexpected JSON count {len(files)}")
     configs = set()
     for file in files:
@@ -59,13 +69,14 @@ def check_results(folder, step):
             raise ValueError(f"{file.name}: unexpected mode, split or seed")
         if not file.stem.startswith(step.mode + "_") or "mock" in (file.stem + "_" + row["experiment_id"]).split("_"):
             raise ValueError(f"{file.name}: expected a formal {step.mode} result")
-        count = 50 if sweep else 100
-        if step.split == "test_subset" and data["num_samples"] != count:
-            raise ValueError(f"{file.name}: expected {count} samples")
+        if step.split == "test_subset" and data["num_samples"] != SUBSET_SIZE:
+            raise ValueError(f"{file.name}: expected {SUBSET_SIZE} samples")
         if sweep:
-            configs.add(json.dumps(row["ckks_params"], sort_keys=True))
-    if sweep and len(configs) < 2:
-        raise ValueError("he_sweep: expected at least two distinct CKKS configurations")
+            params = row["ckks_params"]
+            configs.add((params["poly_modulus_degree"], params["global_scale_bits"],
+                         tuple(params["coeff_mod_bit_sizes"])))
+    if sweep and configs != set(SWEEP_CONFIGS.values()):
+        raise ValueError("he_sweep: expected the four B5 CKKS configurations")
     return files
 
 
