@@ -25,6 +25,7 @@ def infer_sample(client, url, session_id, crypto, image, notify=lambda *args, **
     payload = response.json()
     reply = base64.b64decode(payload["logits_ciphertext_b64"], validate=True)
     notify("decrypt", reply_bytes=len(reply), http_ms=(received - sent) * 1000,
+           upload_bytes=len(response.request.content), download_bytes=len(response.content),
            edge_ms=payload["edge_compute_ms"])
     decrypt_start = perf_counter()
     logits = crypto.decrypt_logits(reply)

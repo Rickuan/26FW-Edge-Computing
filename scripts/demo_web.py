@@ -23,10 +23,17 @@ ASSETS = Path(__file__).with_name("demo_web_assets")
 def run_sample(subset, index, notify):
     url = runner.DEFAULT_SERVER_URL
     batch, label = select_sample(subset, index)
-    notify("setup")
+    notify("preflight")
     with runner._build_http_client(url, runner.DEFAULT_CA_CERT, runner.DEFAULT_TIMEOUT_S) as client:
         runner._preflight_health(client, url, runner.DEFAULT_POLY_WEIGHTS)
         reference = runner._compute_plain_poly_reference(runner.DEFAULT_POLY_WEIGHTS, batch)[0]
+        notify("plain_send")
+        scores, timings, up, down = runner._infer_single_plain_tls(
+            client, url, batch[0, 0].cpu().numpy())
+        notify("plain_done", prediction=label_to_char(int(scores.argmax())),
+               upload_bytes=up, download_bytes=down, edge_ms=timings["edge"],
+               total_ms=timings["e2e"])
+        notify("setup")
         started = perf_counter()
         crypto = CKKSContextManager()
         session, _ = runner._register_he_session(client, url, crypto)

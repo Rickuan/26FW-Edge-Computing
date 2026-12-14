@@ -44,11 +44,16 @@ class DemoTests(unittest.TestCase):
         crypto.encrypt_image.return_value = raw, 64
         crypto.decrypt_logits.return_value = list(range(26))
         client = Mock()
+        client.post.return_value.request.content = b"request body"
+        client.post.return_value.content = b"response body"
         client.post.return_value.json.return_value = {
             "edge_compute_ms": 2, "logits_ciphertext_b64": base64.b64encode(b"reply").decode(),
         }
         with redirect_stdout(io.StringIO()) as output:
-            result = infer_sample(client, "https://localhost", "demo", crypto, "image")
+            notify = Mock()
+            result = infer_sample(client, "https://localhost", "demo", crypto, "image", notify)
+        fields = next(call.kwargs for call in notify.call_args_list if call.args == ("decrypt",))
+        self.assertEqual((fields["upload_bytes"], fields["download_bytes"]), (12, 13))
         url, = client.post.call_args.args
         sent = client.post.call_args.kwargs["json"]
         self.assertEqual(url, "https://localhost/infer/he")
