@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edge Lab · 密文推論展示台</title><link rel="stylesheet" href="/console.css"><script defer src="/console.js"></script></head>
+<body>
+<header><div class="shell mast"><div class="brand"><i>∿</i> Edge Lab</div><span class="headtag">EMNIST Letters <b>/</b> D2</span></div></header>
+<main class="shell">
+<section class="intro"><div><h1>密文推論展示台</h1><p>選一張手寫字母，追蹤它從加密、Edge 運算到解密的過程。</p></div><button id="run" disabled>▶　開始推論</button></section>
+<div class="layout">
+<section class="card sample"><div class="title"><h2>輸入樣本</h2><span>28 × 28 px</span></div>
+<div class="viewer"><span id="sampleTag">EMNIST</span><canvas width="28" height="28" id="glyph" aria-label="手寫字母原圖"></canvas><span class="cross">＋</span></div>
+<div class="picker"><button id="prev" aria-label="上一張">‹</button><label>樣本編號 <select id="index" aria-label="樣本編號"></select></label><button id="next" aria-label="下一張">›</button></div>
+<div class="truth">資料集標籤 <strong id="truth">—</strong></div></section>
+<section class="card transport"><div class="title"><h2>即時傳輸</h2><span id="state" role="status">載入樣本</span></div>
+<div class="diagram" id="diagram"><div class="route"><div class="node"><div class="device pc"><i></i></div><strong>Client</strong><small>本機加解密</small></div>
+<div class="wire"><b>HTTPS</b><i></i></div><div class="node"><div class="device rack"><i></i><i></i></div><strong>Edge</strong><small>密文推論</small></div></div></div>
+<div class="phases"><span>建立連線</span><span>加密</span><span>傳送與運算</span><span>解密</span></div>
+<div class="readings"><div><small>輸入密文</small><strong id="bytes">—</strong></div><div><small>Edge 運算</small><strong id="edge">—</strong></div><div><small>推論總耗時</small><strong id="total">—</strong></div></div>
+<details><summary>密文片段與分段計時</summary><code id="hex">等待密文</code><p id="times">執行後顯示本次量測值。</p></details></section>
+<section class="card results"><div class="title"><h2>辨識結果</h2><span id="verdict">等待推論</span></div><div class="answers"><div><small>密文解密後</small><strong id="pred">—</strong></div><div><small>明文基準</small><strong id="plain">—</strong></div><div class="compare"><small>比對結果</small><b id="match">尚無結果</b><small id="error"></small></div></div><div id="ranking"></div></section>
+<section class="card trace"><div class="title"><h2>執行紀錄</h2><span>本次請求</span></div><ol id="log"><li>選取樣本後，按「開始推論」。</li></ol></section>
+</div></main></body></html>
