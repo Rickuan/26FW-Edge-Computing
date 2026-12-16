@@ -37,6 +37,8 @@ bash scripts/gen_certs.sh
 ├── results/raw/             # 各實驗模式量測之 JSON 結果
 ├── scripts/
 │   ├── gen_certs.sh         # 產生 Edge Server 本地 TLS 憑證
+│   ├── demo_web.py          # 本地 Web 展示台 (Client ↔ Edge HTTPS 比較)
+│   ├── demo_cli.py          # 終端機單張圖片推論展示
 │   └── run_he_sweep.py      # M5：CKKS 參數掃描 (8192 vs 16384 / scale)
 ├── src/
 │   ├── models/cnn.py        # ReluCNN / PolyCNN (x^2) 與 BN 折疊
@@ -89,6 +91,8 @@ uv run python -m src.cloud.eval_plain --mode all --split all
 
 ### (3) M3 / M4：啟動 Edge Server 並執行 Client 端推論
 
+> 請先確認已執行第 1 節的 `bash scripts/gen_certs.sh` 產生本地 TLS 憑證。
+
 **終端機 1 — 啟動 Edge HTTPS Server**（預設監聽 `127.0.0.1:8443`）：
 
 ```bash
@@ -107,7 +111,19 @@ uv run python -m src.client.run_client --mode he
 
 > 可加上 `--limit 5` 進行快速小規模測試。
 
-### (4) M5：CKKS 密碼學參數掃描（RQ3）
+### (4) 互動式展示（Web Demo / CLI Demo）
+
+先在**終端機 1** 啟動 Edge HTTPS Server（`uv run python -m src.edge.server`），再於**終端機 2** 啟動任一展示模式：
+
+```bash
+# Web 展示台（啟動後開啟 http://127.0.0.1:8765，可視覺化比較明文 vs. CKKS 密文推論）
+uv run python -m scripts.demo_web
+
+# CLI 單張推論展示（印出 28x28 ASCII 圖、密文 hex 片段與誤差比較）
+uv run python -m scripts.demo_cli --index 0
+```
+
+### (5) M5：CKKS 密碼學參數掃描（RQ3）
 
 比較 `poly_modulus_degree`（8192 vs. 16384）與不同 `global_scale` 對延遲、密文大小與精度的影響：
 
@@ -126,6 +142,8 @@ uv run python scripts/run_he_sweep.py
 | **M3 (`plain_tls`)** | 明文經 HTTPS 傳送至 Edge 推論 | `src.client.run_client --mode plain_tls` | `results/raw/plain_tls_*.json` |
 | **M4 (`he`)** | CKKS 加密經 HTTPS 傳送至 Edge 密文推論 | `src.client.run_client --mode he` | `results/raw/he_*.json` |
 | **M5 (`he_sweep`)** | 本地多組 CKKS 參數掃描 | `scripts/run_he_sweep.py` | `results/raw/he_sweep_*.json` |
+
+> `results/raw/` 已內附預先量測之完整實驗 JSON 與訓練紀錄（`train_history_*.json`），無需重跑即可直接檢視數據。
 
 ---
 
