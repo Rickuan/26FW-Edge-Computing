@@ -17,7 +17,7 @@ dependencies = [
 [tool.pytest.ini_options]
 python_files = ["*_test.py", "test_*.py"]
 pythonpath = ["."]
-testpaths = ["src", "scripts"]
+testpaths = ["src", "scripts", "tests"]
 markers = [
     "slow: marks tests that run full 100-sample CKKS inference",
 ]
