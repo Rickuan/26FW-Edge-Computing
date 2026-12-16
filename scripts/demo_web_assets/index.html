@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edge Lab · 密文推論展示台</title><link rel="stylesheet" href="/console.css?v=transfer-labels"><script defer src="/console.js?v=transfer-labels"></script></head>
+<body>
+<header><div class="shell mast"><div class="brand"><i>∿</i> Edge Lab</div><span class="headtag">EMNIST Letters <b>/</b> D2</span></div></header>
+<main class="shell">
+<section class="intro"><div><h1>密文推論展示台</h1><p>同一張圖先以明文送到 Edge，再以 CKKS 密文送出，兩次都使用 HTTPS。</p></div><button id="run" disabled>▶　開始比較</button></section>
+<div class="layout">
+<section class="card sample"><div class="title"><h2>輸入樣本</h2><span>28 × 28 px</span></div>
+<div class="viewer"><span id="sampleTag">EMNIST</span><canvas width="28" height="28" id="glyph" aria-label="手寫字母原圖"></canvas><span class="cross">＋</span></div>
+<div class="picker"><button id="prev" aria-label="上一張">‹</button><label>樣本編號 <select id="index" aria-label="樣本編號"></select></label><button id="next" aria-label="下一張">›</button></div>
+<div class="truth">資料集標籤 <strong id="truth">—</strong></div></section>
+<section class="card transport"><div class="title"><h2>即時傳輸</h2><span id="state" role="status">載入樣本</span></div>
+<div class="diagram" id="diagram"><div class="route"><div class="node"><div class="device pc"><i></i></div><strong>Client</strong><small>送出影像</small></div>
+<div class="wire"><b>HTTPS</b><i></i></div><div class="node"><div class="device rack"><i></i><i></i></div><strong>Edge</strong><small>模型推論</small></div></div></div>
+<div class="phases"><span>明文基準</span><span>密文設定</span><span>加密</span><span>傳送與運算</span><span>解密</span></div>
+<div class="measure"><table><caption>本次單張傳輸比較</caption><thead><tr><th>模式</th><th>上傳</th><th>下載</th><th>Edge 運算</th><th>單張總耗時</th><th>預測</th></tr></thead>
+<tbody><tr><th scope="row">明文傳輸</th><td id="plainUp">—</td><td id="plainDown">—</td><td id="plainEdge">—</td><td id="plainTotal">—</td><td id="plainRemote">—</td></tr>
+<tr><th scope="row">密文傳輸</th><td id="heUp">—</td><td id="heDown">—</td><td id="edge">—</td><td id="total">—</td><td id="heRemote">—</td></tr></tbody></table></div>
+<p class="scope">流量按 HTTP 本體計算。明文耗時計入 HTTPS 往返，密文耗時另含加密與解密。兩者皆含 Edge 運算，工作階段建立另計。</p>
+<details><summary>密文片段與分段計時</summary><p>原始輸入密文大小 <strong id="bytes">—</strong></p><code id="hex">等待密文</code><p id="times">執行後顯示本次量測值。</p></details></section>
+<section class="card results"><div class="title"><h2>辨識結果</h2><span id="verdict">等待推論</span></div><div class="answers"><div><small>密文解密後</small><strong id="pred">—</strong></div><div><small>明文</small><strong id="plain">—</strong></div><div class="compare"><small>比對結果</small><b id="match">尚無結果</b><small id="error"></small></div></div><div id="ranking"></div></section>
+<section class="card trace"><div class="title"><h2>執行紀錄</h2><span>本次請求</span></div><ol id="log"><li>選取樣本後，按「開始比較」。</li></ol></section>
+</div></main></body></html>
